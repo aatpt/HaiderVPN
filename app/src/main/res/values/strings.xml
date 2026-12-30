@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حيدر في بي ان</string>
+    <string name="app_subtitle">مراسلات سريع • متعدد المسارات والبايلود</string>
+    <string name="brand_author">ملفات حيدر عادل</string>
+    <string name="default_channel_url">https://t.me/EXHXX78</string>
+    <string name="channel_handle">@EXHXX78</string>
+    <string name="status_disconnected">غير متصل</string>
+    <string name="status_connecting">جاري الاتصال...</string>
+    <string name="status_connected">متصل بنجاح</string>
+    <string name="no_profile">لا يوجد ملف نشط بعد — استورد .hvpn أو أضف يدوياً</string>
+</resources>

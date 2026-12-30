@@ -1,0 +1,54 @@
+name: Build Haider VPN APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Fetch & Verify Xray-core (arm64-v8a)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/fetch_xray.py
+
+      - name: Build libhev-socks5-tunnel.so (arm64-v8a)
+        run: bash scripts/build_hev.sh
+
+      - name: Build Signed Release APK
+        run: |
+          set -e
+          keytool -genkeypair -v \
+            -keystore app/haider.keystore \
+            -storepass HaiderVPN2026 \
+            -keypass HaiderVPN2026 \
+            -alias haidervpn \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Haider VPN, OU=HaiderAdelFiles, O=HaiderAdel, C=IQ"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk HaiderVPN-v3.0.apk
+          ls -lh HaiderVPN-v3.0.apk
+
+      - name: Upload HaiderVPN APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaiderVPN-APK
+          path: HaiderVPN-v3.0.apk
+          retention-days: 30
