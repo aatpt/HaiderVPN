@@ -289,15 +289,16 @@ object ConfigCodec {
         socksPort: Int = 10808,
         localBridgePort: Int? = null
     ): String {
-        val useBridge = localBridgePort != null && profile.usesPayloadBridge()
-        val targetHost = if (useBridge) "127.0.0.1" else profile.server
-        val targetPort = if (useBridge) localBridgePort!! else profile.port
+        val useLocalRelay = localBridgePort != null
+        val usePayload = profile.usesPayloadBridge()
+        val targetHost = if (useLocalRelay) "127.0.0.1" else profile.server
+        val targetPort = if (useLocalRelay) localBridgePort!! else profile.port
         val extraHdrs = parseHeaderLines(profile.customHeaders)
 
         val streamSettings = JSONObject().apply {
             put("security", "none")
             when {
-                useBridge || profile.network == "tcp" || profile.network == "tcp_payload" -> {
+                usePayload || profile.network == "tcp" || profile.network == "tcp_payload" -> {
                     put("network", "tcp")
                 }
                 profile.network == "xhttp" -> {

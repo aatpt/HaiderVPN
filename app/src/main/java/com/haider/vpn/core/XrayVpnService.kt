@@ -126,12 +126,9 @@ class XrayVpnService : VpnService() {
             VpnLogStore.add("INFO", "نواة Xray جاهزة (${xrayBin.length() / 1024} KB)")
 
             currentSocksPort = pickFreePort(10808)
-            var bridgePort: Int? = null
-            if (profile.usesPayloadBridge()) {
-                val bridge = LocalPayloadBridge(profile) { sock -> protect(sock) }
-                bridgePort = bridge.start(pickFreePort(10809))
-                payloadBridge = bridge
-            }
+            val bridge = LocalPayloadBridge(profile, profile.usesPayloadBridge()) { sock -> protect(sock) }
+            val bridgePort = bridge.start(pickFreePort(10809))
+            payloadBridge = bridge
 
             val cfgJson = ConfigCodec.buildXrayClientConfig(profile, currentSocksPort, bridgePort)
             val cfgFile = File(filesDir, "xray_client.json")

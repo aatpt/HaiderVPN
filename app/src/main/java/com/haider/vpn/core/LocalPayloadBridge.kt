@@ -8,10 +8,12 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class LocalPayloadBridge(
     private val profile: VpnProfile,
+    private val injectPayload: Boolean,
     private val protectSocket: (Socket) -> Boolean
 ) {
     private val running = AtomicBoolean(false)
@@ -23,14 +25,15 @@ class LocalPayloadBridge(
     fun start(preferredPort: Int = 10809): Int {
         stop()
         val ss = try {
-            ServerSocket(preferredPort, 64, InetAddress.getByName("127.0.0.1"))
+            ServerSocket(preferredPort, 128, InetAddress.getByName("127.0.0.1"))
         } catch (_: Exception) {
-            ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"))
+            ServerSocket(0, 128, InetAddress.getByName("127.0.0.1"))
         }
         serverSocket = ss
         listenPort = ss.localPort
         running.set(true)
-        VpnLogStore.add("PAYLOAD", "جسر البايلود يعمل على 127.0.0.1:$listenPort -> ${profile.server}:${profile.port}")
+        val kind = if (injectPayload) "جسر البايلود" else "الجسر المحلي"
+        VpnLogStore.add("BRIDGE", "$kind يعمل على 127.0.0.1:$listenPort -> ${profile.server}:${profile.port}")
 
         pool.execute {
             while (running.get()) {
@@ -88,51 +91,59 @@ class LocalPayloadBridge(
             protectSocket(remote)
             remote.tcpNoDelay = true
             remote.keepAlive = true
-            remote.connect(InetSocketAddress(profile.server, profile.port), 9000)
+            remote.connect(InetSocketAddress(profile.server, profile.port), 10000)
 
             val rOut = remote.getOutputStream()
             val rIn = remote.getInputStream()
 
-            val chunks = renderPayloadChunks()
-            chunks.forEachIndexed { idx, bytes ->
-                rOut.write(bytes)
-                rOut.flush()
-                if (idx < chunks.lastIndex) Thread.sleep(60)
-            }
-
-            remote.soTimeout = 7000
-            val headerBuf = ByteArrayOutputStream()
-            var matchState = 0
-            while (headerBuf.size() < 8192) {
-                val b = rIn.read()
-                if (b == -1) break
-                headerBuf.write(b)
-                matchState = when {
-                    matchState == 0 && b == '\r'.code -> 1
-                    matchState == 1 && b == '\n'.code -> 2
-                    matchState == 2 && b == '\r'.code -> 3
-                    matchState == 3 && b == '\n'.code -> 4
-                    b == '\r'.code -> 1
-                    else -> 0
+            if (injectPayload) {
+                val chunks = renderPayloadChunks()
+                chunks.forEachIndexed { idx, bytes ->
+                    rOut.write(bytes)
+                    rOut.flush()
+                    if (idx < chunks.lastIndex) Thread.sleep(60)
                 }
-                if (matchState == 4) break
-            }
-            remote.soTimeout = 0
 
-            val respHeader = headerBuf.toString("ISO-8859-1")
-            val firstLine = respHeader.substringBefore("\r\n").trim()
-            if (firstLine.isNotEmpty()) {
-                VpnLogStore.add("PAYLOAD", "رد السيرفر: $firstLine")
+                remote.soTimeout = 7000
+                val headerBuf = ByteArrayOutputStream()
+                var matchState = 0
+                while (headerBuf.size() < 8192) {
+                    val b = rIn.read()
+                    if (b == -1) break
+                    headerBuf.write(b)
+                    matchState = when {
+                        matchState == 0 && b == '\r'.code -> 1
+                        matchState == 1 && b == '\n'.code -> 2
+                        matchState == 2 && b == '\r'.code -> 3
+                        matchState == 3 && b == '\n'.code -> 4
+                        b == '\r'.code -> 1
+                        else -> 0
+                    }
+                    if (matchState == 4) break
+                }
+                remote.soTimeout = 0
+
+                val respHeader = headerBuf.toString("ISO-8859-1")
+                val firstLine = respHeader.substringBefore("\r\n").trim()
+                if (firstLine.isNotEmpty()) {
+                    VpnLogStore.add("PAYLOAD", "رد السيرفر: $firstLine")
+                }
             }
 
             val lIn = localSock.getInputStream()
             val lOut = localSock.getOutputStream()
 
-            val tUp = pool.submit { pipeStream(lIn, rOut) }
+            val tUp = pool.submit {
+                pipeStream(lIn, rOut)
+                try { remote.shutdownOutput() } catch (_: Exception) {}
+            }
             pipeStream(rIn, lOut)
-            tUp.cancel(true)
+            try { localSock.shutdownOutput() } catch (_: Exception) {}
+            try { tUp.get(3, TimeUnit.SECONDS) } catch (_: Exception) { tUp.cancel(true) }
         } catch (e: Exception) {
-            VpnLogStore.add("WARN", "بايلود: ${e.message ?: "انقطع الاتصال"}")
+            if (injectPayload) {
+                VpnLogStore.add("WARN", "بايلود: ${e.message ?: "انقطع الاتصال"}")
+            }
         } finally {
             try { localSock.close() } catch (_: Exception) {}
             try { remoteSock?.close() } catch (_: Exception) {}
