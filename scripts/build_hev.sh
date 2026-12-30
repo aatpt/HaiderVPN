@@ -22,13 +22,16 @@ from pathlib import Path
 jni = Path("/tmp/hev_build/jni/hev-socks5-tunnel/src/hev-jni.c")
 assert jni.exists(), f"Missing {jni}"
 txt = jni.read_text(encoding="utf-8")
-txt = txt.replace("hev/htproxy", "com/haider/vpn/core")
-txt = re.sub(
-    r'FindClass\s*\(\s*env\s*,\s*[^)]+\)',
-    'FindClass (env, "com/haider/vpn/core/TProxyService")',
+txt, count = re.subn(
+    r'FindClass\s*\([^;]+;',
+    'FindClass (env, "com/haider/vpn/core/TProxyService");',
     txt,
 )
+assert count >= 1, "FindClass call not found in hev-jni.c"
 jni.write_text(txt, encoding="utf-8")
+for line in txt.splitlines():
+    if "FindClass" in line:
+        print("PATCHED JNI LINE:", line.strip())
 PYEOF
 
 cat << 'MK' > "${WORK_DIR}/jni/Android.mk"
@@ -39,7 +42,6 @@ cat << 'MK' > "${WORK_DIR}/jni/Application.mk"
 APP_ABI := arm64-v8a
 APP_PLATFORM := android-24
 APP_OPTIM := release
-APP_CFLAGS := -DENABLE_JNI -DPKGNAME=com/haider/vpn/core -DCLSNAME=TProxyService
 MK
 
 "${NDK_DIR}/ndk-build" \
