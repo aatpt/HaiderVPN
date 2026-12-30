@@ -15,23 +15,43 @@ mkdir -p "${WORK_DIR}/jni"
 
 git clone --depth 1 --recursive https://github.com/heiher/hev-socks5-tunnel.git "${WORK_DIR}/jni/hev-socks5-tunnel"
 
-cat << 'EOF' > "${WORK_DIR}/jni/Android.mk"
-include $(call all-subdir-makefiles)
-EOF
+python3 - << 'PYEOF'
+import re
+from pathlib import Path
 
-cat << 'EOF' > "${WORK_DIR}/jni/Application.mk"
+jni = Path("/tmp/hev_build/jni/hev-socks5-tunnel/src/hev-jni.c")
+assert jni.exists(), f"Missing {jni}"
+txt = jni.read_text(encoding="utf-8")
+txt = txt.replace("hev/htproxy", "com/haider/vpn/core")
+txt = re.sub(
+    r'FindClass\s*\(\s*env\s*,\s*[^)]+\)',
+    'FindClass (env, "com/haider/vpn/core/TProxyService")',
+    txt,
+)
+jni.write_text(txt, encoding="utf-8")
+PYEOF
+
+cat << 'MK' > "${WORK_DIR}/jni/Android.mk"
+include $(call all-subdir-makefiles)
+MK
+
+cat << 'MK' > "${WORK_DIR}/jni/Application.mk"
 APP_ABI := arm64-v8a
 APP_PLATFORM := android-24
 APP_OPTIM := release
-EOF
+APP_CFLAGS := -DENABLE_JNI -DPKGNAME=com/haider/vpn/core -DCLSNAME=TProxyService
+MK
 
 "${NDK_DIR}/ndk-build" \
   -C "${WORK_DIR}" \
+  ENABLE_JNI=1 \
   PKGNAME=com/haider/vpn/core \
   CLSNAME=TProxyService \
-  ENABLE_JNI=1 \
   -j"$(nproc)"
 
 mkdir -p app/src/main/jniLibs/arm64-v8a
 cp "${WORK_DIR}/libs/arm64-v8a/libhev-socks5-tunnel.so" app/src/main/jniLibs/arm64-v8a/
 ls -lh app/src/main/jniLibs/arm64-v8a/
+
+strings app/src/main/jniLibs/arm64-v8a/libhev-socks5-tunnel.so | grep -F "com/haider/vpn/core/TProxyService"
+echo "JNI_CLASS_VERIFIED_OK"
