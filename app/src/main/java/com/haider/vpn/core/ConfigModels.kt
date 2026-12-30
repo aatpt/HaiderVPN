@@ -382,18 +382,10 @@ object ConfigCodec {
                     put("tag", "proxy")
                     put("protocol", "vless")
                     put("settings", JSONObject().apply {
-                        put("vnext", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("address", targetHost)
-                                put("port", targetPort)
-                                put("users", JSONArray().apply {
-                                    put(JSONObject().apply {
-                                        put("id", profile.uuid)
-                                        put("encryption", "none")
-                                    })
-                                })
-                            })
-                        })
+                        put("address", targetHost)
+                        put("port", targetPort)
+                        put("id", profile.uuid)
+                        put("encryption", "none")
                     })
                     put("streamSettings", streamSettings)
                 })

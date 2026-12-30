@@ -68,18 +68,10 @@ def make_test_config(mode: str) -> dict:
                 "tag": "proxy",
                 "protocol": "vless",
                 "settings": {
-                    "vnext": [
-                        {
-                            "address": "109.107.38.250",
-                            "port": 80,
-                            "users": [
-                                {
-                                    "id": "11111111-2222-3333-4444-555555555555",
-                                    "encryption": "none",
-                                }
-                            ],
-                        }
-                    ]
+                    "address": "109.107.38.250",
+                    "port": 80,
+                    "id": "11111111-2222-3333-4444-555555555555",
+                    "encryption": "none",
                 },
                 "streamSettings": stream,
             },
