@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_bg" />
-    <foreground android:drawable="@drawable/ic_launcher_fg" />
-</adaptive-icon>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0D121E"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#E5B85B"
+        android:pathData="M54,22L28,33v18c0,17.2 11.1,33.2 26,37 14.9,-3.8 26,-19.8 26,-37V33L54,22zM54,30.5L72,38.2V51c0,12.5 -7.7,24.2 -18,27.8 -10.3,-3.6 -18,-15.3 -18,-27.8V38.2L54,30.5z" />
+    <path
+        android:fillColor="#F3F6FC"
+        android:pathData="M45,42h5v10h8V42h5v24h-5V57h-8v9h-5V42z" />
+</vector>
